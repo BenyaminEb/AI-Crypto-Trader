@@ -1,0 +1,185 @@
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+name = "crypto-trader"
+version = "0.1.0"
+description = "Production-grade crypto trading platform"
+authors = ["Engineering Team <engineering@example.com>"]
+license = "Proprietary"
+readme = "README.md"
+packages = [{ include = "crypto_trader", from = "src" }]
+
+[tool.poetry.dependencies]
+python = ">=3.12,<3.13"
+# Web framework
+fastapi = "^0.115.0"
+uvicorn = { version = "^0.32.0", extras = ["standard"] }
+# Async database
+sqlalchemy = "^2.0.36"
+asyncpg = "^0.30.0"
+alembic = "^1.14.0"
+# Redis
+redis = "^5.2.0"
+# Validation
+pydantic = "^2.10.0"
+pydantic-settings = "^2.7.0"
+# Async HTTP client
+httpx = "^0.28.0"
+# WebSocket
+websockets = "^14.1"
+# UUID generation
+python-ulid = "^3.1.0"
+# Scheduling
+apscheduler = "^3.11.0"
+# Dependency injection
+dependency-injector = "^4.44.0"
+
+[tool.poetry.group.dev.dependencies]
+# Testing
+pytest = "^8.3.0"
+pytest-asyncio = "^0.25.0"
+pytest-cov = "^6.0.0"
+pytest-env = "^1.1.0"
+pytest-mock = "^3.14.0"
+pytest-xdist = "^3.6.0"
+# Linting & formatting
+ruff = "^0.8.0"
+black = "^24.10.0"
+# Type checking
+mypy = "^1.14.0"
+# Pre-commit
+pre-commit = "^4.0.0"
+# Testing helpers
+aiosqlite = "^0.20.0"
+# Factory boy for test fixtures
+factory-boy = "^3.3.0"
+# Freezegun for time mocking
+freezegun = "^1.5.0"
+
+[tool.poetry.group.ci.dependencies]
+# CI specific tooling
+tox = "^4.24.0"
+coverage = "^7.6.0"
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = [
+    "E",    # pycodestyle errors
+    "W",    # pycodestyle warnings
+    "F",    # pyflakes
+    "I",    # isort
+    "N",    # pep8-naming
+    "UP",   # pyupgrade
+    "B",    # flake8-bugbear
+    "SIM",  # flake8-simplify
+    "ARG",  # flake8-unused-arguments
+    "RUF",  # ruff-specific
+    "C4",   # flake8-comprehensions
+    "EM",   # flake8-errmsg
+    "T20",  # flake8-print / flake8-todos
+    "PTH",  # flake8-use-pathlib
+]
+ignore = [
+    "E501",  # line too long — handled by ruff format
+    "N818",  # allow exception base classes that don't end in Error
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["T20", "ARG"]
+"migrations/**" = ["T20", "UP"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+skip-magic-trailing-comma = false
+line-ending = "lf"
+
+[tool.black]
+target-version = ["py312"]
+line-length = 100
+skip-string-normalization = false
+include = '\.pyi?$'
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+warn_unused_configs = true
+warn_redundant_casts = true
+warn_unused_ignores = true
+warn_no_return = true
+warn_return_any = true
+check_untyped_defs = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+disallow_untyped_decorators = true
+no_implicit_optional = true
+show_error_codes = true
+explicit_package_bases = true
+
+[[tool.mypy.overrides]]
+module = [
+    "tests.*",
+    "migrations.*",
+]
+ignore_errors = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+env = [
+    "APP_ENV=test",
+    "APP_DEBUG=false",
+    "APP_LOG_LEVEL=CRITICAL",
+    "POSTGRES_HOST=localhost",
+    "POSTGRES_USER=crypto_trader",
+    "POSTGRES_PASSWORD=change-me",
+    "POSTGRES_DB=crypto_trader_test",
+    "REDIS_HOST=localhost",
+]
+filterwarnings = [
+    "error",
+    "ignore::DeprecationWarning:alembic.*",
+    "ignore::DeprecationWarning:sqlalchemy.*",
+    "ignore::DeprecationWarning:.*",
+]
+markers = [
+    "unit: Unit tests (fast, no external dependencies)",
+    "integration: Integration tests (require DB/Redis)",
+    "slow: Slow tests (marked to skip in CI fast mode)",
+    "smoke: Smoke tests (basic health checks)",
+]
+
+[tool.coverage.run]
+source = ["crypto_trader"]
+omit = [
+    "*/tests/*",
+    "*/migrations/*",
+    "*/__init__.py",
+    "*/conftest.py",
+]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = [
+    "pragma: no cover",
+    "def __repr__",
+    "def __str__",
+    "raise NotImplementedError",
+    "if TYPE_CHECKING:",
+    "if __name__ == .__main__.:",
+]
+show_missing = true
+skip_covered = true
+
+[tool.coverage.html]
+directory = "coverage_html"

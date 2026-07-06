@@ -1,0 +1,101 @@
+# ──────────────────────────────────────────────
+# Crypto Trading Platform — Docker Compose
+# ──────────────────────────────────────────────
+
+x-app-defaults: &app-defaults
+  build:
+    context: .
+    target: development
+  restart: unless-stopped
+  env_file:
+    - .env
+  volumes:
+    - ./src:/app/src:ro
+    - ./migrations:/app/migrations:ro
+    - ./alembic.ini:/app/alembic.ini:ro
+  networks:
+    - crypto_network
+  depends_on:
+    postgres:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+
+services:
+  # ── PostgreSQL ──────────────────────────────
+  postgres:
+    image: postgres:16-alpine
+    container_name: crypto-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-crypto_trader}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-crypto_trader}
+      POSTGRES_SCHEMA: ${POSTGRES_SCHEMA:-crypto_trader}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-crypto_trader} -d ${POSTGRES_DB:-crypto_trader}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - crypto_network
+
+  # ── Redis ───────────────────────────────────
+  redis:
+    image: redis:7-alpine
+    container_name: crypto-redis
+    restart: unless-stopped
+    command: redis-server --loglevel warning --appendonly yes
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    networks:
+      - crypto_network
+
+  # ── API Server ──────────────────────────────
+  api:
+    <<: *app-defaults
+    container_name: crypto-api
+    ports:
+      - "${PORT:-8000}:8000"
+
+  # ── Scheduler / Worker ──────────────────────
+  worker:
+    <<: *app-defaults
+    container_name: crypto-worker
+    command: python -m crypto_trader.interfaces.scheduler.main
+    ports: []
+
+  # ── Migrator (one-shot) ─────────────────────
+  migrate:
+    <<: *app-defaults
+    container_name: crypto-migrate
+    command: alembic upgrade head
+    restart: "no"
+    ports: []
+    profiles:
+      - migrate
+
+volumes:
+  postgres_data:
+    driver: local
+  redis_data:
+    driver: local
+
+networks:
+  crypto_network:
+    driver: bridge

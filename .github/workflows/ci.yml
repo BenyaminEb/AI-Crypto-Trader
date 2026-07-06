@@ -1,0 +1,124 @@
+# ──────────────────────────────────────────────
+# CI Pipeline for Crypto Trading Platform
+# ──────────────────────────────────────────────
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main]
+
+env:
+  PYTHON_VERSION: "3.12"
+  POETRY_VERSION: "2.0.0"
+
+jobs:
+  # ── Lint & Format ──────────────────────────
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Poetry
+        run: pip install poetry==${{ env.POETRY_VERSION }}
+
+      - name: Install dependencies
+        run: poetry install --no-interaction --only main,dev
+
+      - name: Ruff lint
+        run: poetry run ruff check src/ tests/
+
+      - name: Black format check
+        run: poetry run black --check src/ tests/
+
+      - name: mypy type check
+        run: poetry run mypy src/
+
+  # ── Unit Tests ─────────────────────────────
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: crypto_trader
+          POSTGRES_PASSWORD: change-me
+          POSTGRES_DB: crypto_trader
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Poetry
+        run: pip install poetry==${{ env.POETRY_VERSION }}
+
+      - name: Install dependencies
+        run: poetry install --no-interaction --only main,dev
+
+      - name: Run migrations
+        run: |
+          cp .env.example .env
+          poetry run alembic upgrade head
+        env:
+          POSTGRES_HOST: localhost
+          POSTGRES_PORT: 5432
+          POSTGRES_USER: crypto_trader
+          POSTGRES_PASSWORD: change-me
+          POSTGRES_DB: crypto_trader
+
+      - name: Run unit tests
+        run: poetry run pytest tests/unit/ -v --tb=short --cov=src/crypto_trader --cov-report=xml --cov-report=term
+
+      - name: Upload coverage
+        uses: codecov/codecov-action@v5
+        with:
+          file: ./coverage.xml
+          fail_ci_if_error: false
+
+  # ── Build Docker Image ─────────────────────
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: production
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          tags: crypto-trader:ci-${{ github.sha }}
