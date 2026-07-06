@@ -522,6 +522,246 @@ risk checks, storage).
 
 ---
 
+## Market Data Collector
+
+### Purpose
+
+The Market Data Collector is the **orchestration layer** between exchange
+clients and the rest of the system. It is responsible for:
+
+- **Scheduling** periodic market data requests at configured intervals
+- **Calling** exchange clients (raw HTTP, no business logic)
+- **Passing** raw payloads to normalizers (strategy pattern)
+- **Producing** canonical domain models (Ticker, OrderBook, etc.)
+- **Managing** the polling lifecycle (start, stop, pause, resume, restart)
+- **Tracking** health metrics (latency, uptime ratio, error rates)
+
+The collector is **not** responsible for: trading, strategy, risk, AI,
+database persistence, Redis caching, or the event bus.
+
+### Architecture
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                     CollectorManager                             │
+│  (Top-level orchestration — entry point for app lifecycle)       │
+└──────────┬──────────────────────────────────────────────────────┘
+           │
+┌──────────▼──────────────────────────────────────────────────────┐
+│                     CollectorScheduler                           │
+│  (Multi-exchange, multi-data-type lifecycle management)          │
+│                                                                  │
+│  Creates and manages N × M collectors                           │
+│  (N = exchanges, M = data types)                                │
+└───┬──────────┬──────────┬──────────┬──────────┬─────────────────┘
+    │          │          │          │          │
+    ▼          ▼          ▼          ▼          ▼
+┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐
+│Ticker  │ │Orderbk │ │ Trades │ │ OHLCV  │ │Funding/│
+│Collect.│ │Collect.│ │Collect.│ │Collect.│ │OI Coll.│
+└───┬────┘ └───┬────┘ └───┬────┘ └───┬────┘ └───┬────┘
+    │          │          │          │          │
+    ▼          ▼          ▼          ▼          ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                  MarketDataCollector (per exchange × data type)  │
+│                                                                  │
+│  Creates one asyncio.Task per symbol                             │
+│  Each task runs _poll_loop → _poll_symbol → worker method       │
+└───┬─────────────────────────────────────────────────────────────┘
+    │
+    ▼
+┌─────────────────────────────────────────────────────────────────┐
+│                    CollectorWorker (per symbol)                  │
+│                                                                  │
+│  1. Calls exchange client fetch method                          │
+│  2. Passes raw payload to normalizer                            │
+│  3. Returns canonical model (or None on failure)                │
+│  4. Records health metrics (success/failure/latency)            │
+└───┬──────────────────────────────────────────────────────────────┘
+    │
+    ├──► ExchangeClient (raw HTTP, retry, rate limiting)
+    └──► DataNormalizer (strategy pattern, exchange-specific)
+```
+
+### Package Structure
+
+```
+application/market/collector/
+├── __init__.py          # Public API re-exports
+├── config.py            # CollectorConfig + CollectorManagerConfig
+├── health.py            # CollectorHealth + CollectorStatus enum
+├── normalizer.py        # DataNormalizer ABC (strategy pattern)
+├── worker.py            # CollectorWorker (poll + retry logic)
+├── collector.py         # MarketDataCollector (polling loop per symbol)
+├── scheduler.py         # CollectorScheduler (multi-exchange management)
+└── manager.py           # CollectorManager (top-level orchestration)
+```
+
+### Data Flow
+
+```
+                    ┌─────────────┐
+                    │ Application │
+                    │  Lifecycle  │
+                    └──────┬──────┘
+                           │ start/stop/pause/resume
+                           ▼
+                   ┌───────────────┐
+                   │CollectorManager│
+                   └───────┬───────┘
+                           │ delegates to
+                           ▼
+                   ┌──────────────────┐
+                   │CollectorScheduler │
+                   │                   │
+                   │ Resolves exchanges│
+                   │ Builds configs    │
+                   │ Creates collectors│
+                   └───┬───┬───┬───┬───┘
+                       │   │   │   │
+              ┌────────┘   │   │   └────────┐
+              ▼             ▼   ▼            ▼
+       ┌──────────┐  ┌──────────┐  ┌──────────┐
+       │ Ticker   │  │ OrderBook│  │ Funding  │ ...
+       │Collector │  │Collector │  │Collector │
+       └────┬─────┘  └────┬─────┘  └────┬─────┘
+            │              │             │
+            ▼              ▼             ▼
+    ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+    │ Worker       │ │ Worker       │ │ Worker       │
+    │ poll_ticker  │ │ poll_orderbk │ │ poll_funding │
+    └──────┬───────┘ └──────┬───────┘ └──────┬───────┘
+           │                │                │
+           ▼                ▼                ▼
+    ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+    │ Exchange     │ │ Exchange     │ │ Exchange     │
+    │ Client       │ │ Client       │ │ Client       │
+    │ (raw JSON)   │ │ (raw JSON)   │ │ (raw JSON)   │
+    └──────┬───────┘ └──────┬───────┘ └──────┬───────┘
+           │                │                │
+           ▼                ▼                ▼
+    ┌──────────────┐ ┌──────────────┐ ┌──────────────┐
+    │ Normalizer   │ │ Normalizer   │ │ Normalizer   │
+    │ (canonical   │ │ (canonical   │ │ (canonical   │
+    │  model)      │ │  model)      │ │  model)      │
+    └──────────────┘ └──────────────┘ └──────────────┘
+```
+
+### Poll Intervals
+
+| Data Type | Default Interval | Notes |
+|-----------|-----------------|-------|
+| Ticker | 1s | Most frequent — used for price displays |
+| OrderBook | 2s | Depth snapshots at moderate rate |
+| Trades | 2s | Recent public trades |
+| OHLCV | 60s | Candlestick data — stable |
+| Funding Rate | 300s | Changes slowly |
+| Open Interest | 300s | Changes slowly |
+
+### Health Metrics
+
+Each collector tracks per-symbol health via ``CollectorHealth``:
+
+| Metric | Type | Description |
+|--------|------|-------------|
+| ``status`` | enum | RUNNING / PAUSED / STOPPED / ERROR / STARTING |
+| ``success_count`` | int | Total successful polls |
+| ``failure_count`` | int | Total failed polls |
+| ``consecutive_failures`` | int | Current streak of failures |
+| ``avg_latency`` | float | Average poll duration (seconds) |
+| ``uptime_ratio`` | float | Success / (success + failure) |
+| ``last_error`` | str | Most recent error message |
+| ``total_poll_time`` | float | Cumulative wall-clock poll time |
+
+### Retry Strategy
+
+The ``CollectorWorker`` implements retry with:
+- Configurable ``max_retries`` (default: 3)
+- Fixed ``retry_delay`` between attempts (default: 0.5s)
+- Graceful degradation: after all retries exhausted, records failure and returns ``None``
+- Empty responses are treated as failures
+- Normalizer failures are treated as failures
+- The polling loop continues on error (one failed symbol does not affect others)
+
+### Lifecycle States
+
+```
+STOPPED ──► start() ──► RUNNING ──► pause() ──► PAUSED
+  ▲                         │                      │
+  │                         │ resume()             │ resume()
+  │                         ▼                      │
+  └── stop() ◄─────── RUNNING ◄────────────────────┘
+```
+
+### Configuration
+
+```python
+@dataclass(frozen=True)
+class CollectorConfig:
+    data_type: str = ""              # "ticker", "orderbook", etc.
+    interval: float = 1.0            # Poll interval in seconds
+    symbols: tuple[str, ...] = ()    # Symbols to poll
+    max_retries: int = 3             # Max retry attempts
+    retry_delay: float = 0.5         # Delay between retries (seconds)
+    timeout: float = 30.0            # Per-request timeout (seconds)
+
+@dataclass(frozen=True)
+class CollectorManagerConfig:
+    enabled_exchanges: tuple[str, ...] = ()
+    enabled_symbols: tuple[str, ...] = ()
+    # Per-data-type intervals override the defaults above
+    ticker_interval: float = 1.0
+    orderbook_interval: float = 2.0
+    trades_interval: float = 2.0
+    ohlcv_interval: float = 60.0
+    funding_interval: float = 300.0
+    open_interest_interval: float = 300.0
+    max_retries: int = 3
+    max_concurrent: int = 5
+    enabled_data_types: tuple[str, ...] = ("ticker", "orderbook", ...)
+```
+
+### Test Coverage
+
+67 tests covering:
+- ``CollectorConfig`` construction and defaults
+- ``CollectorHealth`` recording and metrics (avg latency, uptime ratio, reset)
+- ``DataNormalizer`` protocol verification
+- ``CollectorWorker``: all 6 poll methods, retry logic, success/failure paths
+- ``MarketDataCollector``: full lifecycle (start, stop, pause, resume, restart, health)
+- Poll loop routing for all 6 data types
+- Exception handling (worker failure, normalizer failure, unexpected errors)
+- ``CollectorScheduler``: multi-exchange orchestration, missing normalizers, empty symbols
+- ``CollectorManager``: lifecycle delegation, health aggregation
+- Edge cases: empty symbols, already-stopped collector, done tasks, stop-event boundary
+- **Target: >95% coverage** — achieved 99% overall
+
+### Key Design Decisions
+
+1. **Strategy Pattern for Normalizers:** Each exchange gets its own ``DataNormalizer``
+   implementation, injected at construction. The collector never knows which exchange
+   it is polling — it just calls ``fetch_xxx()`` → ``normalize_xxx()``.
+
+2. **One Task Per Symbol:** Each symbol gets its own ``asyncio.Task`` running an
+   infinite loop. This means one slow symbol cannot delay others (within the same
+   exchange × data type collector).
+
+3. **Defense in Depth:** The ``_poll_symbol`` method wraps the worker call in a
+   ``try/except`` that catches truly unexpected exceptions. The worker's
+   ``_poll_with_retry`` already handles expected failures. The dual layer ensures
+   a single crash never takes down the entire collector.
+
+4. **Mutable Health:** ``CollectorHealth`` is a mutable ``@dataclass`` (not frozen)
+   so it can be updated in-place by the worker without creating new instances on
+   every poll cycle. This minimizes GC pressure at high polling rates.
+
+5. **No External Dependencies:** The collector has no dependency on database, Redis,
+   or event bus. It produces canonical domain models and health metrics — what
+   happens to them is the caller's responsibility. This keeps the collector
+   testable and focused.
+
+---
+
 ## AI Subsystem (Future)
 
 The AI subsystem will be a future bounded context (`domain/ai/`) that integrates with:
