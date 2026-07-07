@@ -93,4 +93,18 @@ clean: ## Clean up cache and build artifacts
 	find . -type d -name "__pycache__" -exec rm -rf {} + 2>/dev/null || true
 	find . -type f -name "*.pyc" -delete
 
+# Demo
+run-demo:
+	@bash scripts/run_runtime_demo.sh $(filter-out $@,$(MAKECMDGOALS))
+
+demo-quick:
+	@python3 scripts/runtime_demo.py --duration 1 --symbols BTC/USDT
+
+# Dashboard
+run-dashboard:
+	@bash scripts/run_dashboard.sh
+
+dashboard:
+	@bash scripts/run_dashboard.sh
+
 all: install lint format-check typecheck test ## Run full CI pipeline

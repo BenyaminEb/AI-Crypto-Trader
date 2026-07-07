@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Indicators{% endblock %}
+{% block content %}
+<h1>Indicators</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/indicators');
+    const data = await resp.json();
+    const html = ['<table class="data-table"><thead><tr><th>Name</th><th>Description</th><th>Parameters</th></tr></thead><tbody>'];
+    const indicators = Array.isArray(data) ? data : (data.indicators || []);
+    for (const ind of indicators) {
+        const params = ind.params ? Object.entries(ind.params).map(([k, v]) => `${k}: ${v}`).join(', ') : '-';
+        html.push(`<tr>
+            <td>${ind.name}</td>
+            <td>${ind.description || '-'}</td>
+            <td><code>${params}</code></td>
+        </tr>`);
+    }
+    html.push('</tbody></table>');
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 10000);
+</script>
+{% endblock %}

@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Portfolio{% endblock %}
+{% block content %}
+<h1>Portfolio</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+<div class="chart-container">
+    <canvas id="allocation-chart"></canvas>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let allocationChart = null;
+
+async function loadData() {
+    const resp = await fetch('/api/portfolio');
+    const data = await resp.json();
+    const eq = parseFloat(data.total_equity) || 0;
+    const bal = parseFloat(data.free_balance) || 0;
+    const pnl = parseFloat(data.realized_pnl) || 0;
+    const ret = data.daily_return || '—';
+    const html = [
+        `<div class="stat-grid">
+            <div class="stat"><span class="stat-label">Equity</span><span class="stat-value">$${eq.toFixed(2)}</span></div>
+            <div class="stat"><span class="stat-label">Balance</span><span class="stat-value">$${bal.toFixed(2)}</span></div>
+            <div class="stat"><span class="stat-label">PnL</span><span class="stat-value ${pnl >= 0 ? 'text-green' : 'text-red'}">$${pnl.toFixed(2)}</span></div>
+            <div class="stat"><span class="stat-label">Daily Return</span><span class="stat-value">${ret}</span></div>
+        </div>`
+    ];
+    document.getElementById('content-area').innerHTML = html.join('');
+
+    // Simple equity chart from CSV data
+    const eqResp = await fetch('/api/equity-history');
+    const eqData = await eqResp.json();
+    if (eqData.length && allocationChart) {
+        allocationChart.destroy();
+        allocationChart = null;
+    }
+    if (eqData.length) {
+        const ctx = document.getElementById('allocation-chart').getContext('2d');
+        allocationChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: eqData.map((_, i) => i),
+                datasets: [{
+                    label: 'Equity',
+                    data: eqData.map(r => parseFloat(r.total_equity) || 0),
+                    borderColor: '#36a2eb',
+                    fill: true,
+                    backgroundColor: 'rgba(54,162,235,0.1)',
+                }]
+            },
+            options: {
+                responsive: true,
+                plugins: { legend: { labels: { color: '#ccc' } } },
+                scales: { x: { ticks: { color: '#ccc' } }, y: { ticks: { color: '#ccc' } } }
+            }
+        });
+    }
+}
+loadData();
+setInterval(loadData, 5000);
+</script>
+{% endblock %}

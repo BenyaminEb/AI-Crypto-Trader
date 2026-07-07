@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block title %}Trades{% endblock %}
+{% block content %}
+<h1>Trade History</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/trades');
+    const data = await resp.json();
+    const trades = Array.isArray(data) ? data : (data.trades || []);
+    const html = ['<table class="data-table"><thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Price</th><th>Value</th><th>Fee</th><th>PnL</th></tr></thead><tbody>'];
+    for (const t of trades) {
+        const qty = parseFloat(t.quantity || t.qty || 0);
+        const price = parseFloat(t.price || 0);
+        const value = qty * price;
+        const pnl = 0;
+        const pnlClass = pnl >= 0 ? 'text-green' : 'text-red';
+        html.push(`<tr>
+            <td>${t.timestamp || t.time || '-'}</td>
+            <td>${t.symbol || '-'}</td>
+            <td class="${(t.side || '').toLowerCase() === 'buy' ? 'text-green' : 'text-red'}">${t.side || '-'}</td>
+            <td>${qty.toFixed(6)}</td>
+            <td>$${price.toFixed(2)}</td>
+            <td>$${value.toFixed(2)}</td>
+            <td>$${t.fee || '0.0000'}</td>
+            <td class="${pnlClass}">$${pnl.toFixed(2)}</td>
+        </tr>`);
+    }
+    html.push('</tbody></table>');
+    if (!trades.length) html.push('<p class="empty">No trades yet</p>');
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 5000);
+</script>
+{% endblock %}

@@ -418,3 +418,21 @@ Unless explicitly requested:
 - New code must include tests.
 
 - Overall coverage must not decrease.
+
+
+
+The project architecture is frozen.
+
+No architectural refactoring is allowed unless explicitly requested.
+
+Every new feature must be implemented by extending existing interfaces.
+
+Do not replace existing components.
+
+Do not rename modules.
+
+Do not move packages.
+
+Do not introduce new abstractions unless there is no existing extension point.
+
+When in doubt, stop and explain instead of refactoring.

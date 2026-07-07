@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Orders{% endblock %}
+{% block content %}
+<h1>Orders</h1>
+<div class="filters">
+    <select id="filter-status" onchange="loadData()">
+        <option value="">All Statuses</option>
+        <option value="open">Open</option>
+        <option value="filled">Filled</option>
+        <option value="cancelled">Cancelled</option>
+        <option value="failed">Failed</option>
+    </select>
+    <select id="filter-symbol" onchange="loadData()">
+        <option value="">All Symbols</option>
+    </select>
+    <input type="text" id="filter-search" placeholder="Search..." oninput="loadData()">
+</div>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const status = document.getElementById('filter-status').value;
+    const symbol = document.getElementById('filter-symbol').value;
+    const search = document.getElementById('filter-search').value;
+    const params = new URLSearchParams();
+    if (status) params.set('status', status);
+    if (symbol) params.set('symbol', symbol);
+    if (search) params.set('search', search);
+    const resp = await fetch(`/api/orders?${params}`);
+    const data = await resp.json();
+    const orders = Array.isArray(data) ? data : (data.orders || []);
+    const symbols = new Set();
+    const html = ['<table class="data-table"><thead><tr><th>ID</th><th>Symbol</th><th>Side</th><th>Type</th><th>Qty</th><th>Price</th><th>Status</th><th>Time</th></tr></thead><tbody>'];
+    for (const o of orders) {
+        if (o.symbol) symbols.add(o.symbol);
+        const sideClass = (o.side || '').toLowerCase() === 'buy' ? 'text-green' : 'text-red';
+        html.push(`<tr>
+            <td><code>${(o.order_id || o.id || '').slice(0, 8) || '-'}</code></td>
+            <td>${o.symbol || '-'}</td>
+            <td class="${sideClass}">${o.side || '-'}</td>
+            <td>${o.type || '-'}</td>
+            <td>${o.quantity || o.qty || 0}</td>
+            <td>$${parseFloat(o.price || 0).toFixed(2)}</td>
+            <td><span class="badge badge-${o.status || 'unknown'}">${o.status || '-'}</span></td>
+            <td>${o.timestamp || o.time || '-'}</td>
+        </tr>`);
+    }
+    html.push('</tbody></table>');
+    if (!orders.length) html.push('<p class="empty">No orders found</p>');
+    document.getElementById('content-area').innerHTML = html.join('');
+
+    // Populate symbol filter
+    const sel = document.getElementById('filter-symbol');
+    if (sel.options.length <= 1) {
+        for (const s of [...symbols].sort()) {
+            const opt = document.createElement('option');
+            opt.value = s; opt.textContent = s;
+            sel.appendChild(opt);
+        }
+    }
+}
+loadData();
+setInterval(loadData, 3000);
+</script>
+{% endblock %}

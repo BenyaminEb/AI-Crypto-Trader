@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Any
 
-from crypto_trader.domain.common.base import AggregateRoot, DomainEntity, EntityId
+from crypto_trader.domain.common.base import AggregateRoot, EntityId
 from crypto_trader.domain.trading.value_objects import (
     OrderPrice,
     OrderQuantity,
@@ -590,6 +590,6 @@ class ExecutionReport:
     last_filled_quantity: Decimal | None = None
     commission: Decimal = Decimal("0")
     commission_asset: str = ""
-    trade_time: datetime = field(default_factory=datetime.utcnow)
+    trade_time: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
     reject_reason: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)

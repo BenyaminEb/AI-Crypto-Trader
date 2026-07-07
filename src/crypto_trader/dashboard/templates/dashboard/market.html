@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}Market{% endblock %}
+{% block content %}
+<h1>Market Data</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/market');
+    const data = await resp.json();
+    const symList = data.symbols || [];
+    const html = ['<div class="card-grid">'];
+    for (const sym of symList) {
+        const symName = typeof sym === 'string' ? sym : (sym.symbol || '');
+        html.push(`<div class="card">
+            <div class="card-title">${symName}</div>
+            <div class="card-body">
+                <div class="stat"><span class="stat-label">Symbol</span><span class="stat-value">${symName}</span></div>
+            </div>
+        </div>`);
+    }
+    html.push('</div>');
+    if (!symList.length) html.push('<p class="empty">No market data available</p>');
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 3000);
+</script>
+{% endblock %}

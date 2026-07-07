@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Health{% endblock %}
+{% block content %}
+<h1>System Health</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/health');
+    const data = await resp.json();
+    const comps = data.components || {};
+    const keys = Object.keys(comps);
+    const html = ['<table class="data-table"><thead><tr><th>Component</th><th>Status</th></tr></thead><tbody>'];
+    for (const k of keys) {
+        const c = comps[k];
+        const ok = c.status === 'healthy';
+        html.push(`<tr>
+            <td>${k}</td>
+            <td><span class="badge ${ok ? 'badge-green' : 'badge-red'}">${ok ? '✅' : '❌'} ${c.status}</span></td>
+        </tr>`);
+    }
+    // Runtime info
+    html.push(`<tr><td>Runtime signals</td><td>${data.signals_generated || 0}</td></tr>`);
+    html.push(`<tr><td>Runtime trades</td><td>${data.trades_executed || 0}</td></tr>`);
+    html.push(`<tr><td>Environment</td><td>${data.environment || 'paper'}</td></tr>`);
+    html.push('</tbody></table>');
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 5000);
+</script>
+{% endblock %}

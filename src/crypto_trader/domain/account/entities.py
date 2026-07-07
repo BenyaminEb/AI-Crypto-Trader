@@ -8,14 +8,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any
-
 from crypto_trader.domain.account.value_objects import (
     ApiKeyPermissions,
     ConnectionStatus,
     CredentialPermission,
 )
-from crypto_trader.domain.common.base import AggregateRoot, DomainEntity, EntityId
+from crypto_trader.domain.common.base import AggregateRoot, EntityId
 
 
 class UserId(EntityId):

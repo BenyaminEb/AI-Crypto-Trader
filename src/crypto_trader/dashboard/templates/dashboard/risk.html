@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}Risk{% endblock %}
+{% block content %}
+<h1>Risk Management</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/risk');
+    const data = await resp.json();
+    const html = [
+        `<div class="card-grid">
+            <div class="card">
+                <div class="card-title">Exposure</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Total</span><span class="stat-value">${data.exposure?.total || 0}%</span></div>
+                    <div class="stat"><span class="stat-label">Long</span><span class="stat-value">${data.exposure?.long || 0}%</span></div>
+                    <div class="stat"><span class="stat-label">Short</span><span class="stat-value">${data.exposure?.short || 0}%</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Drawdown</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Current</span><span class="stat-value text-red">${data.drawdown?.current || 0}%</span></div>
+                    <div class="stat"><span class="stat-label">Max</span><span class="stat-value text-red">${data.drawdown?.max || 0}%</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Limits</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Max Position</span><span class="stat-value">$${data.limits?.max_position_size || 0}</span></div>
+                    <div class="stat"><span class="stat-label">Max Drawdown</span><span class="stat-value">${data.limits?.max_drawdown || 0}%</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Risk Profile</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Score</span><span class="stat-value">${data.profile?.score || 0}/100</span></div>
+                    <div class="stat"><span class="stat-label">Level</span><span class="stat-value">${data.profile?.level || 'N/A'}</span></div>
+                </div>
+            </div>
+        </div>`
+    ];
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 5000);
+</script>
+{% endblock %}

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Metrics{% endblock %}
+{% block content %}
+<h1>Metrics</h1>
+<div class="chart-container">
+    <h3>Latency Over Time</h3>
+    <canvas id="latency-chart"></canvas>
+</div>
+<div class="chart-container">
+    <h3>Signals & Trades Over Time</h3>
+    <canvas id="activity-chart"></canvas>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+let latencyChart = null;
+let activityChart = null;
+
+async function loadData() {
+    const resp = await fetch('/api/metrics');
+    const data = await resp.json();
+    const snaps = Array.isArray(data) ? data : [];
+
+    const latency_timeline = snaps.map(s => ({
+        time: s.elapsed_seconds ? `${s.elapsed_seconds.toFixed(0)}s` : '',
+        value: s.pipeline_latency_ms || 0,
+    }));
+    const activity_timeline = snaps.map(s => ({
+        time: s.elapsed_seconds ? `${s.elapsed_seconds.toFixed(0)}s` : '',
+        signals: s.signals || 0,
+        trades: s.orders || 0,
+    }));
+
+    // Latency chart
+    const latCtx = document.getElementById('latency-chart').getContext('2d');
+    if (latencyChart) latencyChart.destroy();
+    latencyChart = new Chart(latCtx, {
+        type: 'line',
+        data: {
+            labels: latency_timeline.map(p => p.time),
+            datasets: [{
+                label: 'Latency (ms)',
+                data: latency_timeline.map(p => p.value),
+                borderColor: '#36a2eb',
+                backgroundColor: 'rgba(54, 162, 235, 0.1)',
+                fill: true,
+                tension: 0.3
+            }]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#ccc' } } },
+            scales: {
+                x: { ticks: { color: '#999' }, grid: { color: '#333' } },
+                y: { ticks: { color: '#999' }, grid: { color: '#333' }, beginAtZero: true }
+            }
+        }
+    });
+
+    // Activity chart
+    const actCtx = document.getElementById('activity-chart').getContext('2d');
+    if (activityChart) activityChart.destroy();
+    activityChart = new Chart(actCtx, {
+        type: 'bar',
+        data: {
+            labels: activity_timeline.map(p => p.time),
+            datasets: [
+                {
+                    label: 'Signals',
+                    data: activity_timeline.map(p => p.signals),
+                    backgroundColor: 'rgba(255, 206, 86, 0.7)',
+                    borderColor: '#ffce56',
+                    borderWidth: 1
+                },
+                {
+                    label: 'Trades',
+                    data: activity_timeline.map(p => p.trades),
+                    backgroundColor: 'rgba(75, 192, 192, 0.7)',
+                    borderColor: '#4bc0c0',
+                    borderWidth: 1
+                }
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#ccc' } } },
+            scales: {
+                x: { ticks: { color: '#999' }, grid: { color: '#333' } },
+                y: { ticks: { color: '#999' }, grid: { color: '#333' }, beginAtZero: true }
+            }
+        }
+    });
+}
+loadData();
+setInterval(loadData, 5000);
+</script>
+{% endblock %}

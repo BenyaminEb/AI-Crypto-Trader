@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Logs{% endblock %}
+{% block content %}
+<h1>Logs</h1>
+<div class="filters">
+    <select id="filter-level" onchange="loadData()">
+        <option value="">All Levels</option>
+        <option value="ERROR">ERROR</option>
+        <option value="WARNING">WARNING</option>
+        <option value="INFO">INFO</option>
+        <option value="DEBUG">DEBUG</option>
+    </select>
+    <input type="text" id="filter-search" placeholder="Search..." oninput="loadData()">
+    <button onclick="loadData()" class="btn">🔄 Refresh</button>
+</div>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const level = document.getElementById('filter-level').value;
+    const search = document.getElementById('filter-search').value;
+    const params = new URLSearchParams();
+    if (level) params.set('level', level);
+    if (search) params.set('search', search);
+    const resp = await fetch(`/api/logs?${params}`);
+    const data = await resp.json();
+    const html = ['<table class="data-table log-table"><thead><tr><th>Time</th><th>Level</th><th>Message</th></tr></thead><tbody>'];
+    const levelColors = { ERROR: 'text-red', WARNING: 'text-yellow', INFO: 'text-green', DEBUG: 'text-muted' };
+    for (const log of data || []) {
+        const cls = levelColors[log.level] || '';
+        html.push(`<tr>
+            <td class="text-muted">${log.timestamp || '-'}</td>
+            <td class="${cls}"><strong>${log.level}</strong></td>
+            <td>${log.message || '-'}</td>
+        </tr>`);
+    }
+    html.push('</tbody></table>');
+    if (!data?.length) html.push('<p class="empty">No log entries found</p>');
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 3000);
+</script>
+{% endblock %}

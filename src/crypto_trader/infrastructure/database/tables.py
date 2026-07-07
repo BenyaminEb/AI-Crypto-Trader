@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime, timezone
+
+_now = lambda: datetime.now(timezone.utc)
 from decimal import Decimal
 
 from sqlalchemy import (
@@ -41,7 +43,7 @@ if exchange_table is None:
         Column("is_testnet", Boolean, default=True),
         Column("is_active", Boolean, default=True),
         Column("rate_limit", Integer, default=1200),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
         schema="crypto_trader",
     )
 
@@ -62,8 +64,8 @@ if symbol_table is None:
         Column("min_notional", DECIMAL(precision=32, scale=8), default=0),
         Column("is_active", Boolean, default=True),
         Column("status", String(32), default="TRADING"),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         UniqueConstraint("exchange_id", "code", name="uq_symbol_exchange_code"),
         Index("ix_symbol_code", "code"),
         Index("ix_symbol_active", "is_active"),
@@ -94,8 +96,8 @@ if order_table is None:
         Column("commission", DECIMAL(precision=32, scale=8), default=0),
         Column("commission_asset", String(16), default=""),
         Column("reason", Text, nullable=True),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         Column("filled_at", DateTime(timezone=True), nullable=True),
         Column("cancelled_at", DateTime(timezone=True), nullable=True),
         Index("ix_order_symbol", "symbol"),
@@ -125,9 +127,9 @@ if position_table is None:
         Column("margin_used", DECIMAL(precision=32, scale=8), default=0),
         Column("leverage", Integer, default=1),
         Column("strategy_id", UUID(as_uuid=True), nullable=True),
-        Column("opened_at", DateTime(timezone=True), default=datetime.utcnow),
+        Column("opened_at", DateTime(timezone=True), default=_now),
         Column("closed_at", DateTime(timezone=True), nullable=True),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         Index("ix_position_symbol", "symbol"),
         Index("ix_position_status", "status"),
         Index("ix_position_strategy", "strategy_id"),
@@ -154,8 +156,8 @@ if strategy_table is None:
         Column("max_drawdown", DECIMAL(precision=32, scale=8), default=0),
         Column("started_at", DateTime(timezone=True), nullable=True),
         Column("stopped_at", DateTime(timezone=True), nullable=True),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         Index("ix_strategy_type", "strategy_type"),
         Index("ix_strategy_status", "status"),
         schema="crypto_trader",
@@ -176,7 +178,7 @@ if trade_table is None:
         Column("commission", DECIMAL(precision=32, scale=8), default=0),
         Column("commission_asset", String(16), default=""),
         Column("execution_id", String(128), nullable=True),
-        Column("trade_time", DateTime(timezone=True), default=datetime.utcnow),
+        Column("trade_time", DateTime(timezone=True), default=_now),
         Index("ix_trade_order", "order_id"),
         Index("ix_trade_symbol", "symbol"),
         Index("ix_trade_time", "trade_time"),
@@ -199,8 +201,8 @@ if portfolio_table is None:
         Column("allocation_type", String(32), default="EQUAL_WEIGHT"),
         Column("risk_tier", String(32), default="MODERATE"),
         Column("is_active", Boolean, default=True),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         Index("ix_portfolio_owner", "owner_id"),
         schema="crypto_trader",
     )
@@ -217,7 +219,7 @@ if balance_table is None:
         Column("locked", DECIMAL(precision=32, scale=8), default=0),
         Column("total", DECIMAL(precision=32, scale=8), default=0),
         Column("usd_value", DECIMAL(precision=32, scale=8), default=0),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         UniqueConstraint("portfolio_id", "asset", name="uq_balance_portfolio_asset"),
         schema="crypto_trader",
     )
@@ -234,8 +236,8 @@ if user_table is None:
         Column("email", String(255), nullable=False, unique=True),
         Column("is_active", Boolean, default=True),
         Column("settings", JSONB, default=dict),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         Column("last_login_at", DateTime(timezone=True), nullable=True),
         Index("ix_user_email", "email"),
         schema="crypto_trader",
@@ -256,8 +258,8 @@ if api_credential_table is None:
         Column("permissions", JSONB, default=list),
         Column("is_active", Boolean, default=True),
         Column("last_used_at", DateTime(timezone=True), nullable=True),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         Index("ix_credential_user", "user_id"),
         Index("ix_credential_exchange", "exchange"),
         schema="crypto_trader",
@@ -278,8 +280,8 @@ if exchange_connection_table is None:
         Column("rate_limit_remaining", Integer, default=1200),
         Column("rate_limit_reset_at", DateTime(timezone=True), nullable=True),
         Column("connected_at", DateTime(timezone=True), nullable=True),
-        Column("created_at", DateTime(timezone=True), default=datetime.utcnow),
-        Column("updated_at", DateTime(timezone=True), default=datetime.utcnow, onupdate=datetime.utcnow),
+        Column("created_at", DateTime(timezone=True), default=_now),
+        Column("updated_at", DateTime(timezone=True), default=_now, onupdate=_now),
         schema="crypto_trader",
     )
 
@@ -294,7 +296,7 @@ if domain_event_table is None:
         Column("event_type", String(128), nullable=False),
         Column("aggregate_id", String(64), nullable=True),
         Column("event_data", JSONB, nullable=False),
-        Column("occurred_at", DateTime(timezone=True), default=datetime.utcnow),
+        Column("occurred_at", DateTime(timezone=True), default=_now),
         Column("processed", Boolean, default=False),
         Column("processed_at", DateTime(timezone=True), nullable=True),
         Index("ix_event_type", "event_type"),

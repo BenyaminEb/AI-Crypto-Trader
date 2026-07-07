@@ -214,7 +214,7 @@ class PluginLoader:
                     if not key.startswith("_"):
                         setattr(module, key, getattr(adapter_mod, key))
             except ImportError:
-                pass
+                logger.warning("Adapter module not found for exchange plugin: %s", module_name)
 
         count = 0
         for attr_name in dir(module):

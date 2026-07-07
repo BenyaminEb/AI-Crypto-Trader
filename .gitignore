@@ -20,3 +20,16 @@ logs/
 *.log
 data/
 **/__pycache__/
+runtime_output/
+tree.txt
+venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+.coverage
+htmlcov/
+

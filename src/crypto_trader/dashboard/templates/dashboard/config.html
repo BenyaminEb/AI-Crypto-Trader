@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Config{% endblock %}
+{% block content %}
+<h1>Configuration</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/config');
+    const data = await resp.json();
+    const html = ['<table class="data-table config-table"><thead><tr><th>Key</th><th>Value</th></tr></thead><tbody>'];
+    const cfg = data.config || data;
+    for (const [key, value] of Object.entries(cfg)) {
+        const display = typeof value === 'object' ? JSON.stringify(value, null, 2) : String(value);
+        html.push(`<tr>
+            <td><code>${key}</code></td>
+            <td><pre class="config-value">${display}</pre></td>
+        </tr>`);
+    }
+    html.push('</tbody></table>');
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+</script>
+{% endblock %}

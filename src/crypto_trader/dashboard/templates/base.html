@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Dashboard{% endblock %} — AI Crypto Trader</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+    {% block extra_head %}{% endblock %}
+</head>
+<body>
+    <div class="layout">
+        <!-- Sidebar nav -->
+        <nav class="sidebar">
+            <div class="sidebar-header">
+                <h2>Crypto Trader</h2>
+                <small>v1.0</small>
+            </div>
+            <ul class="nav-list">
+                <li class="{% if active == 'home' %}active{% endif %}">
+                    <a href="/">🏠 Home</a>
+                </li>
+                <li class="{% if active == 'health' %}active{% endif %}">
+                    <a href="/health">❤️ Health</a>
+                </li>
+                <li class="{% if active == 'portfolio' %}active{% endif %}">
+                    <a href="/portfolio">💰 Portfolio</a>
+                </li>
+                <li class="{% if active == 'strategies' %}active{% endif %}">
+                    <a href="/strategies">🧠 Strategies</a>
+                </li>
+                <li class="{% if active == 'indicators' %}active{% endif %}">
+                    <a href="/indicators">📊 Indicators</a>
+                </li>
+                <li class="{% if active == 'risk' %}active{% endif %}">
+                    <a href="/risk">⚠️ Risk</a>
+                </li>
+                <li class="{% if active == 'execution' %}active{% endif %}">
+                    <a href="/execution">⚡ Execution</a>
+                </li>
+                <li class="{% if active == 'orders' %}active{% endif %}">
+                    <a href="/orders">📋 Orders</a>
+                </li>
+                <li class="{% if active == 'positions' %}active{% endif %}">
+                    <a href="/positions">📍 Positions</a>
+                </li>
+                <li class="{% if active == 'trades' %}active{% endif %}">
+                    <a href="/trades">🔄 Trades</a>
+                </li>
+                <li class="{% if active == 'market' %}active{% endif %}">
+                    <a href="/market">📈 Market</a>
+                </li>
+                <li class="{% if active == 'logs' %}active{% endif %}">
+                    <a href="/logs">📝 Logs</a>
+                </li>
+                <li class="{% if active == 'metrics' %}active{% endif %}">
+                    <a href="/metrics">📐 Metrics</a>
+                </li>
+                <li class="{% if active == 'config' %}active{% endif %}">
+                    <a href="/config">⚙️ Config</a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- Main content -->
+        <main class="content">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <!-- Live status bar -->
+    <div class="status-bar" id="status-bar"
+         hx-get="/api/status" hx-trigger="every 2s" hx-swap="innerHTML">
+        Loading...
+    </div>
+
+    <script src="/static/js/dashboard.js"></script>
+    {% block extra_scripts %}{% endblock %}
+</body>
+</html>

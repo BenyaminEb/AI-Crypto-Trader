@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Execution{% endblock %}
+{% block content %}
+<h1>Execution</h1>
+<div id="content-area">
+    <p>Loading...</p>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadData() {
+    const resp = await fetch('/api/execution');
+    const data = await resp.json();
+    const html = [
+        `<div class="card-grid">
+            <div class="card">
+                <div class="card-title">Orders</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Total</span><span class="stat-value">${data.orders?.total || 0}</span></div>
+                    <div class="stat"><span class="stat-label">Pending</span><span class="stat-value">${data.orders?.pending || 0}</span></div>
+                    <div class="stat"><span class="stat-label">Filled</span><span class="stat-value">${data.orders?.filled || 0}</span></div>
+                    <div class="stat"><span class="stat-label">Failed</span><span class="stat-value text-red">${data.orders?.failed || 0}</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Fills</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Today</span><span class="stat-value">${data.fills?.today || 0}</span></div>
+                    <div class="stat"><span class="stat-label">Volume</span><span class="stat-value">$${data.fills?.volume || 0}</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Latency</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Avg</span><span class="stat-value">${data.latency?.avg || 0}ms</span></div>
+                    <div class="stat"><span class="stat-label">Max</span><span class="stat-value">${data.latency?.max || 0}ms</span></div>
+                    <div class="stat"><span class="stat-label">P99</span><span class="stat-value">${data.latency?.p99 || 0}ms</span></div>
+                </div>
+            </div>
+            <div class="card">
+                <div class="card-title">Sessions</div>
+                <div class="card-body">
+                    <div class="stat"><span class="stat-label">Active</span><span class="stat-value">${data.sessions?.active || 0}</span></div>
+                    <div class="stat"><span class="stat-label">Total</span><span class="stat-value">${data.sessions?.total || 0}</span></div>
+                </div>
+            </div>
+        </div>`
+    ];
+    document.getElementById('content-area').innerHTML = html.join('');
+}
+loadData();
+setInterval(loadData, 2000);
+</script>
+{% endblock %}

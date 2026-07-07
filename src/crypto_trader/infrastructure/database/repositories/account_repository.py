@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 from typing import Any
 
@@ -18,6 +19,8 @@ from crypto_trader.domain.account.entities import (
     UserSettings,
 )
 from crypto_trader.domain.account.repository import AccountRepository
+
+logger = logging.getLogger("crypto_trader.account.repository")
 from crypto_trader.domain.account.value_objects import (
     ApiKeyPermissions,
     ConnectionStatus,
@@ -220,5 +223,5 @@ class SqlAlchemyAccountRepository(
             try:
                 conn._ExchangeConnection__status = ConnectionStatus(row["status"])  # type: ignore[attr-defined]
             except ValueError:
-                pass
+                logger.warning("Unknown connection status: %s", row["status"])
         return conn

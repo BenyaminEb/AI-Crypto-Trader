@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+{% block content %}
+<h1>Dashboard</h1>
+<div class="card-grid">
+    <div class="card"><div class="card-title">Runtime Status</div><div id="status-card" class="card-body">Loading...</div></div>
+    <div class="card"><div class="card-title">System Health</div><div id="health-card" class="card-body">Loading...</div></div>
+    <div class="card"><div class="card-title">Portfolio</div><div id="portfolio-card" class="card-body">Loading...</div></div>
+    <div class="card"><div class="card-title">Execution</div><div id="execution-card" class="card-body">Loading...</div></div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+async function loadAll() {
+    // Health card
+    try {
+        const hr = await fetch('/api/health'); const hd = await hr.json();
+        const hComps = Object.keys(hd.components || {}).map(k => `${k}: ${hd.components[k].status}`).join(', ');
+        document.getElementById('health-card').innerHTML = `✅ Healthy<br>Env: ${hd.environment}<br>${hComps}`;
+    } catch(e) { document.getElementById('health-card').innerHTML = '❌ Error'; }
+
+    // Status card
+    try {
+        const sr = await fetch('/api/status'); const sd = await sr.json();
+        document.getElementById('status-card').innerHTML = `Signals: ${sd.signals_generated}<br>Trades: ${sd.trades_executed}<br>Latency: ${sd.avg_latency_ms}ms`;
+    } catch(e) { document.getElementById('status-card').innerHTML = '❌ Error'; }
+
+    // Portfolio card
+    try {
+        const pr = await fetch('/api/portfolio'); const pd = await pr.json();
+        document.getElementById('portfolio-card').innerHTML = `Equity: $${pd.total_equity}<br>PnL: $${pd.realized_pnl}`;
+    } catch(e) { document.getElementById('portfolio-card').innerHTML = '❌ Error'; }
+
+    // Execution card
+    try {
+        const er = await fetch('/api/execution'); const ed = await er.json();
+        document.getElementById('execution-card').innerHTML = `Orders: ${ed.order_count}<br>Fills: ${ed.fill_count}<br>Trades/s: ${ed.metrics?.trades_per_sec || 0}`;
+    } catch(e) { document.getElementById('execution-card').innerHTML = '❌ Error'; }
+}
+loadAll();
+setInterval(loadAll, 5000);
+</script>
+{% endblock %}

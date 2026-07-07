@@ -1,0 +1,30 @@
+# Runtime Demo Configuration — 1 Hour Paper Trading Demonstration
+# This is NOT live trading. Paper mode only.
+runtime:
+  duration_minutes: 60
+  paper_trading: true
+  live_trading: false
+
+  symbols:
+    - BTC/USDT
+    - ETH/USDT
+    - SOL/USDT
+
+  timeframe: 1m
+
+  exchange: toobit
+
+  # Refresh intervals (seconds)
+  indicator_refresh: 5
+  strategy_refresh: 5
+  portfolio_refresh: 10
+
+  # Output options
+  save_charts: true
+  save_reports: true
+  csv_export: true
+
+  # Performance monitoring
+  monitor_cpu: true
+  monitor_ram: true
+  monitor_latency: true

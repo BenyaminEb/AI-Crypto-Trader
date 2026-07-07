@@ -34,7 +34,7 @@ class Balance:
     locked: Decimal
     total: Decimal
     usd_value: Decimal = Decimal("0")
-    updated_at: datetime = field(default_factory=datetime.utcnow)
+    updated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     @property
     def available(self) -> Decimal:
@@ -94,7 +94,7 @@ class PnLSummary:
     total_returns_percent: Decimal = Decimal("0")
     winning_days: int = 0
     losing_days: int = 0
-    last_updated: datetime = field(default_factory=datetime.utcnow)
+    last_updated: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
 
     @property
     def win_rate(self) -> float:
